@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlateShift — Automatic plate swap for Bambu Lab A1</title>
+  <meta name="description" content="PlateShift lets you print unlimited batches on your Bambu Lab A1 — automatically. Load your G-code files, set your sequence, send directly to the printer." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0c0c0f;
+      --surface: #16161a;
+      --border: #2a2a35;
+      --accent: #7c3aed;
+      --accent-light: #a78bfa;
+      --accent-glow: rgba(124, 58, 237, 0.25);
+      --text: #f4f4f5;
+      --muted: #71717a;
+      --success: #22c55e;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Background glow */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -30%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 600px;
+      background: radial-gradient(ellipse, rgba(124, 58, 237, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .container {
+      max-width: 580px;
+      width: 100%;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(124, 58, 237, 0.15);
+      border: 1px solid rgba(124, 58, 237, 0.35);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-light);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--accent-light);
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    /* Logo */
+    .logo {
+      font-size: clamp(3rem, 10vw, 4.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      margin-bottom: 1.25rem;
+      background: linear-gradient(135deg, #fff 30%, var(--accent-light) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Tagline */
+    .tagline {
+      font-size: clamp(1rem, 3vw, 1.2rem);
+      font-weight: 500;
+      color: #d4d4d8;
+      line-height: 1.5;
+      margin-bottom: 0.75rem;
+    }
+
+    .tagline strong {
+      color: #fff;
+    }
+
+    .sub {
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 2.5rem;
+    }
+
+    /* Features */
+    .features {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 2.5rem;
+      text-align: left;
+    }
+
+    .feature {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      color: #d4d4d8;
+    }
+
+    .feature-icon {
+      font-size: 16px;
+      flex-shrink: 0;
+      width: 28px;
+      text-align: center;
+    }
+
+    /* Email form */
+    .form-wrapper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #a1a1aa;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .form-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+
+    .form-input:focus {
+      border-color: var(--accent);
+    }
+
+    .form-input::placeholder {
+      color: #52525b;
+    }
+
+    .form-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .form-btn:hover { background: #6d28d9; }
+    .form-btn:active { transform: scale(0.97); }
+
+    .form-note {
+      font-size: 11px;
+      color: #52525b;
+      margin-top: 8px;
+    }
+
+    /* Success state */
+    .success-msg {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--success);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px;
+    }
+
+    /* Platforms */
+    .platforms {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2rem;
+    }
+
+    .platform-tag {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Footer */
+    .footer {
+      font-size: 11px;
+      color: #3f3f46;
+    }
+
+    .footer a {
+      color: #52525b;
+      text-decoration: none;
+    }
+
+    .footer a:hover { color: var(--muted); }
+
+    @media (max-width: 480px) {
+      .form-row { flex-direction: column; }
+      .form-btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <div class="badge">
+      <span class="badge-dot"></span>
+      Coming Soon
+    </div>
+
+    <h1 class="logo">PlateShift</h1>
+
+    <p class="tagline">
+      Print unlimited batches on your <strong>Bambu Lab A1</strong> —<br>automatically, without touching the printer.
+    </p>
+
+    <p class="sub">
+      Load your G-code files from Bambu Studio, set the sequence,<br>
+      PlateShift sends everything directly to the printer over your local network.
+    </p>
+
+    <div class="features">
+      <div class="feature">
+        <span class="feature-icon">📂</span>
+        <span>Load multiple <strong>.gcode</strong> files from Bambu Studio — drag & drop</span>
+      </div>
+      <div class="feature">
+        <span class="feature-icon">🔄</span>
+        <span>Set copies per plate — PlateShift builds the full swap sequence automatically</span>
+      </div>
+      <div class="feature">
+        <span class="feature-icon">📡</span>
+        <span>Sends directly to the A1 over <strong>local network</strong> — no cloud, no external servers</span>
+      </div>
+      <div class="feature">
+        <span class="feature-icon">🔩</span>
+        <span>Includes printable <strong>swap mechanism</strong> files (5 pieces, PETG + PLA) + assembly guide</span>
+      </div>
+    </div>
+
+    <div class="form-wrapper">
+      <label class="form-label">Get notified when PlateShift launches</label>
+      <form
+        id="notify-form"
+        action="https://formspree.io/f/mzdqajyr"
+        method="POST"
+        onsubmit="handleSubmit(event)"
+      >
+        <div class="form-row">
+          <input
+            class="form-input"
+            type="email"
+            name="email"
+            placeholder="your@email.com"
+            required
+            autocomplete="email"
+          />
+          <button class="form-btn" type="submit">Notify me</button>
+        </div>
+        <p class="form-note">No spam. One email when we launch. Unsubscribe anytime.</p>
+      </form>
+      <div class="success-msg" id="success-msg">
+        ✅ You're on the list — we'll email you at launch!
+      </div>
+    </div>
+
+    <div class="platforms">
+      <span class="platform-tag">🍎 macOS</span>
+      <span style="color:#2a2a35">·</span>
+      <span class="platform-tag">🪟 Windows</span>
+      <span style="color:#2a2a35">·</span>
+      <span class="platform-tag">🐧 Linux</span>
+    </div>
+
+    <p class="footer">
+      By the makers of <a href="https://printflowauth.com" target="_blank">PrintFlow</a>
+    </p>
+
+  </div>
+
+  <script>
+    async function handleSubmit(e) {
+      e.preventDefault();
+      const form = document.getElementById('notify-form');
+      const btn = form.querySelector('button');
+      btn.textContent = 'Sending…';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'Accept': 'application/json' }
+        });
+        if (res.ok) {
+          form.style.display = 'none';
+          document.getElementById('success-msg').style.display = 'flex';
+        } else {
+          btn.textContent = 'Try again';
+          btn.disabled = false;
+        }
+      } catch {
+        btn.textContent = 'Try again';
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
